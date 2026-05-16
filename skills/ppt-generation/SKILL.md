@@ -6,11 +6,31 @@ A user asks for a presentation, deck, slides, or .pptx file. Output is always on
 
 ## Non-negotiable design rules (apply ALL of these to every deck)
 
+0. **VISUAL-FIRST. NEVER DEFAULT TO BULLETS.** Before writing a single bullet, ask: *Can this be a diagram, timeline, table, comparison, or quote?* 90% of "bullet points" are timelines, comparisons, or process flows wearing a bullet-point costume. The slide-type → component map below is a HARD requirement, not a suggestion. If a slide's content is bullets-only, you've failed the visual-first test. Re-think it.
 1. **One idea per slide.** A viewer should grasp the slide in 3 seconds. If you need a second sentence to explain, split it into two slides. (Duarte's Glance Media principle.)
 2. **Signal over noise.** Every element earns its place. Delete decorative shapes, gradients, drop shadows, and 3D effects unless they encode meaning. (Reynolds' Presentation Zen.)
-3. **Whitespace is the most under-used tool.** Targets: 0.75-inch margins, ≤5 words per title, ≤3 bullets per content slide. If you have more, split slides. A slide that's 50% empty looks expensive.
+3. **Whitespace is the most under-used tool.** Targets: 0.75-inch margins, ≤5 words per title, ≤3 bullets per content slide IF YOU HAVE TO USE BULLETS. If you have more, split slides or convert to a diagram. A slide that's 50% empty looks expensive.
 4. **Color + type as SEMANTIC choices, not decoration.** Pick ONE accent color and use it ONLY on the most important element per slide. Size encodes importance. Font weight encodes hierarchy.
 5. **Narrative arc, not a list.** Slides build on each other. Callbacks. Recurring metaphors. Consistent color semantics (green = win, red = risk, blue = data). This is the single biggest gap between a 7/10 deck and a 9/10 deck.
+
+## Slide-type → component map (HARD requirement)
+
+When the user asks for a deck containing any of these slide types, you MUST use the corresponding builder. Do NOT use `slide_content` (bullets) for these:
+
+| If the slide is about… | Use this builder, NOT bullets |
+|---|---|
+| A **timeline / roadmap / migration plan / phases** | `slide_timeline()` — horizontal phase blocks with labels |
+| A **comparison ("us vs them", "before vs after", "with vs without")** | `slide_comparison()` — two-column with ✓/✗ rows |
+| An **architecture / system diagram / stack** | `slide_architecture()` — stacked colored layers OR boxes-with-arrows |
+| A **process / workflow / steps in order** | `slide_process_flow()` — arrow chain |
+| **3 reasons / 3 pillars / 3 benefits / 3 themes** | `slide_three_pillars()` — three side-by-side cards |
+| A **single big claim / "why now"** | `slide_big_statement()` — one huge sentence, lots of whitespace |
+| A **customer quote / testimonial** | `slide_quote()` — large quote, attribution below |
+| A **KPI / single most-important stat** | `slide_big_number()` — one ENORMOUS number |
+| **Title / cover / closing** | `slide_cover()` / `slide_close()` |
+| **Agenda / table of contents** | `slide_content()` with bullets is fine (this is the ONE exception) |
+
+If the content doesn't fit any of these, ask yourself again: am I sure this slide is needed? If yes, then `slide_content()` is the fallback — but it must be the EXCEPTION, not the default.
 
 ## Workflow
 
@@ -281,6 +301,254 @@ def slide_three_pillars(prs, heading, pillars, *, page_no=None, total=None):
         page_number(s, page_no, total)
     return s
 
+def slide_timeline(prs, heading, phases, *, page_no=None, total=None):
+    """Use for migration plans, roadmaps, "what we'll do over N weeks", etc.
+
+    phases: list of (short_label, description) tuples, e.g.:
+        [("Week 1", "Deploy in staging VPC"), ("Week 2-3", "Migrate pilot agents"), ...]
+    Renders as a horizontal band of color-blocks with labels above/below. NEVER bullets.
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, heading,
+         left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
+         size=36, bold=True, color=SECONDARY)
+    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+
+    n = len(phases)
+    avail_w = Inches(11.9)
+    block_w_emu = int(avail_w / n)
+    gap_emu = Inches(0.15)
+    cell_w = block_w_emu - gap_emu
+    top = Inches(3.2)
+    height = Inches(0.9)
+
+    # Continuous track behind the blocks (subtle, sets the timeline metaphor)
+    rect(s, Inches(0.7), top + Inches(0.4), avail_w, Inches(0.1),
+         fill=RGBColor(0xE2, 0xE4, 0xE8))
+
+    for i, (label, desc) in enumerate(phases):
+        left = Inches(0.7) + (block_w_emu * i)
+        # Phase number circle on the track
+        circle = s.shapes.add_shape(MSO_SHAPE.OVAL,
+                                    left + (cell_w // 2) - Inches(0.3),
+                                    top + Inches(0.15), Inches(0.6), Inches(0.6))
+        circle.fill.solid(); circle.fill.fore_color.rgb = ACCENT
+        circle.line.fill.background()
+        text(s, str(i + 1),
+             left=left + (cell_w // 2) - Inches(0.3), top=top + Inches(0.2),
+             width=Inches(0.6), height=Inches(0.5),
+             size=22, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+        # Label above
+        text(s, label,
+             left=left, top=top - Inches(0.7), width=cell_w, height=Inches(0.5),
+             size=18, bold=True, color=ACCENT, align=PP_ALIGN.CENTER)
+        # Description below
+        text(s, desc,
+             left=left, top=top + Inches(1.1), width=cell_w, height=Inches(2.0),
+             size=14, color=TEXT, align=PP_ALIGN.CENTER, line_spacing=1.35)
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
+def slide_comparison(prs, heading, left_label, left_rows, right_label, right_rows,
+                     *, page_no=None, total=None):
+    """Side-by-side comparison with check/cross marks. Use for "us vs them", "before vs after".
+
+    left_rows, right_rows: lists of strings. Same length recommended.
+    Left column shown muted (the worse one). Right column shown in accent (the better one).
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, heading,
+         left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
+         size=36, bold=True, color=SECONDARY)
+    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+
+    col_w = Inches(5.9)
+    gap = Inches(0.3)
+    top = Inches(2.2)
+
+    # Left column header
+    left_x = Inches(0.7)
+    rounded(s, left_x, top, col_w, Inches(0.7), fill=MUTED)
+    text(s, left_label, left=left_x, top=top + Inches(0.15), width=col_w, height=Inches(0.5),
+         size=20, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+    # Right column header
+    right_x = left_x + col_w + gap
+    rounded(s, right_x, top, col_w, Inches(0.7), fill=ACCENT)
+    text(s, right_label, left=right_x, top=top + Inches(0.15), width=col_w, height=Inches(0.5),
+         size=20, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+
+    # Rows — cross on left, check on right
+    row_top = top + Inches(1.0)
+    row_h = Inches(0.65)
+    for i, (l, r) in enumerate(zip(left_rows, right_rows)):
+        y = row_top + (row_h * i)
+        # Left row: cross + text
+        text(s, "✗",
+             left=left_x + Inches(0.15), top=y, width=Inches(0.5), height=row_h,
+             size=22, bold=True, color=RGBColor(0xDC, 0x26, 0x26))
+        text(s, l,
+             left=left_x + Inches(0.7), top=y + Inches(0.05), width=col_w - Inches(0.8), height=row_h,
+             size=16, color=TEXT, line_spacing=1.3)
+        # Right row: check + text
+        text(s, "✓",
+             left=right_x + Inches(0.15), top=y, width=Inches(0.5), height=row_h,
+             size=22, bold=True, color=RGBColor(0x16, 0x9C, 0x4F))
+        text(s, r,
+             left=right_x + Inches(0.7), top=y + Inches(0.05), width=col_w - Inches(0.8), height=row_h,
+             size=16, color=TEXT, line_spacing=1.3)
+
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
+def slide_architecture(prs, heading, layers, *, page_no=None, total=None):
+    """Stacked architecture diagram — each layer is a colored band with name + components.
+
+    layers: list of (layer_name, [component1, component2, ...]) tuples, top-to-bottom.
+    Example: [("Application", ["Web UI", "Mobile App"]), ("API", ["REST", "GraphQL"]),
+              ("Data", ["Postgres", "Redis"])]
+    Top layer = closest to user; bottom = infrastructure.
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, heading,
+         left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
+         size=36, bold=True, color=SECONDARY)
+    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+
+    # Layer colors — top layer in accent, deeper layers in graduated secondary.
+    palette = [ACCENT,
+               RGBColor(0x1E, 0x40, 0xAF),
+               RGBColor(0x33, 0x4B, 0x7C),
+               SECONDARY,
+               RGBColor(0x4B, 0x55, 0x63)]
+    n = len(layers)
+    top_y = Inches(2.2)
+    layer_h = Inches(4.5) // max(n, 1)
+    layer_w = Inches(11.9)
+    left = Inches(0.7)
+
+    for i, (layer_name, components) in enumerate(layers):
+        color = palette[i] if i < len(palette) else SECONDARY
+        y = top_y + (layer_h * i)
+        rounded(s, left, y, layer_w, layer_h - Inches(0.1), fill=color)
+        # Layer label on the left
+        text(s, layer_name,
+             left=left + Inches(0.3), top=y + Inches(0.1), width=Inches(2.8),
+             height=layer_h - Inches(0.2),
+             size=18, bold=True, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+        # Components as chips on the right
+        chip_left = left + Inches(3.4)
+        chip_w = (layer_w - Inches(3.6)) // max(len(components), 1)
+        for j, comp in enumerate(components):
+            cx = chip_left + (chip_w * j) + Inches(0.05)
+            cy = y + Inches(0.2)
+            rounded(s, cx, cy, chip_w - Inches(0.1), layer_h - Inches(0.4),
+                    fill=WHITE)
+            text(s, comp,
+                 left=cx, top=cy, width=chip_w - Inches(0.1), height=layer_h - Inches(0.4),
+                 size=13, color=color, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+                 bold=True)
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
+def slide_process_flow(prs, heading, steps, *, page_no=None, total=None):
+    """Horizontal arrow chain — steps in order. Use for workflow / pipeline / journey.
+
+    steps: list of (step_name, one_line_desc) tuples. ≤5 steps for visual clarity.
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, heading,
+         left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
+         size=36, bold=True, color=SECONDARY)
+    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+
+    n = len(steps)
+    avail = Inches(11.9)
+    box_w = (avail - Inches(0.6) * (n - 1)) // max(n, 1)
+    top = Inches(3.0)
+    box_h = Inches(2.2)
+
+    for i, (name, desc) in enumerate(steps):
+        left = Inches(0.7) + (box_w + Inches(0.6)) * i
+        # Pentagon/arrow shape
+        shape = s.shapes.add_shape(MSO_SHAPE.PENTAGON, left, top, box_w, box_h)
+        shape.fill.solid(); shape.fill.fore_color.rgb = ACCENT if i == n - 1 else SECONDARY
+        shape.line.fill.background()
+        text(s, name,
+             left=left + Inches(0.15), top=top + Inches(0.3), width=box_w - Inches(0.5), height=Inches(0.7),
+             size=20, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+        text(s, desc,
+             left=left + Inches(0.15), top=top + Inches(1.1), width=box_w - Inches(0.5), height=Inches(1.0),
+             size=13, color=WHITE, align=PP_ALIGN.CENTER, line_spacing=1.3)
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
+def slide_big_statement(prs, statement, *, attribution=None):
+    """ONE huge sentence centered on lots of whitespace. Use for 'why now',
+    a manifesto line, or a key thesis. Forces silence around an idea."""
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, statement,
+         left=Inches(1.5), top=Inches(2.5), width=Inches(10.3), height=Inches(2.5),
+         size=42, bold=True, color=SECONDARY, align=PP_ALIGN.CENTER, line_spacing=1.25)
+    if attribution:
+        text(s, attribution,
+             left=Inches(1.5), top=Inches(5.3), width=Inches(10.3), height=Inches(0.5),
+             size=16, color=MUTED, align=PP_ALIGN.CENTER)
+    rect(s, Inches(6.4), Inches(5.0), Inches(0.6), Inches(0.06), fill=ACCENT)
+    return s
+
+
+def slide_quote(prs, quote, who, role_company):
+    """Customer quote slide. Big quote, attribution below. Use for testimonials."""
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=SECONDARY)
+    # Big quote mark
+    text(s, "“",
+         left=Inches(1.2), top=Inches(1.0), width=Inches(2), height=Inches(2),
+         size=120, bold=True, color=ACCENT)
+    text(s, quote,
+         left=Inches(1.5), top=Inches(2.5), width=Inches(10.3), height=Inches(3),
+         size=32, bold=False, color=WHITE, line_spacing=1.35)
+    rect(s, Inches(1.5), Inches(5.7), Inches(0.6), Inches(0.06), fill=ACCENT)
+    text(s, who,
+         left=Inches(1.5), top=Inches(5.85), width=Inches(10), height=Inches(0.5),
+         size=20, bold=True, color=WHITE)
+    text(s, role_company,
+         left=Inches(1.5), top=Inches(6.35), width=Inches(10), height=Inches(0.5),
+         size=16, color=RGBColor(0xC0, 0xC4, 0xCC))
+    return s
+
+
+def slide_big_number(prs, number, label, context_line=None):
+    """ONE enormous number filling the slide. Use for headline KPI / wow stat.
+    Different from slide_content's callout — this is THE whole slide."""
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, number,
+         left=Inches(0), top=Inches(1.5), width=prs.slide_width, height=Inches(3.5),
+         size=240, bold=True, color=ACCENT, align=PP_ALIGN.CENTER, line_spacing=1.0)
+    text(s, label,
+         left=Inches(0), top=Inches(5.0), width=prs.slide_width, height=Inches(0.8),
+         size=32, bold=True, color=SECONDARY, align=PP_ALIGN.CENTER)
+    if context_line:
+        text(s, context_line,
+             left=Inches(0), top=Inches(5.8), width=prs.slide_width, height=Inches(0.6),
+             size=18, color=MUTED, align=PP_ALIGN.CENTER)
+    return s
+
+
 def slide_close(prs, takeaway, cta=None):
     s = prs.slides.add_slide(BLANK)
     rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=SECONDARY)
@@ -295,23 +563,107 @@ def slide_close(prs, takeaway, cta=None):
     return s
 
 # ── Build the deck ───────────────────────────────────────────────────
-# Step 1: cover.
-slide_cover(prs, "Deck Title Here", "Subtitle — audience or scope")
+# CRITICAL: pick the right builder per slide. Bullets are the LAST resort.
+# Refer to the "Slide-type → component" table at the top of this skill.
+#
+# Example for a "10-slide product overview" deck — note how almost NO slides
+# use plain bullets. Each has a specific visual:
 
-# Step 2: SCQA hook — frame the problem before solution.
-# (For investor / product overview decks.)
+slide_cover(prs, "Lyzr AI", "Enterprise AI Agent Platform — for VP Engineering")
 
-# Step 3: agenda (skip for ≤6 slide decks).
+# Slide 2 — frame the problem as a single thesis (NOT a bulleted "challenges")
+slide_big_statement(
+    prs,
+    "Production AI agents need infrastructure that LangChain wasn't built for.",
+    attribution="The gap between prototype and production",
+)
 
-# Step 4-N: content slides — one idea per slide. Use the variants:
-#   slide_content(...)         — heading + bullets
-#   slide_content(..., callout=("60%", "key stat label"))  — with right-side number
-#   slide_two_column(...)      — for "before/after" or "us/them"
-#   slide_three_pillars(...)   — for "three reasons", "three pillars"
-#   slide_section_title(...)   — between major sections, gives rhythm
+# Slide 3 — comparison table (NOT bullets explaining why-langchain-is-bad)
+slide_comparison(
+    prs,
+    heading="Why teams hit a wall at scale",
+    left_label="LangChain / CrewAI",
+    left_rows=[
+        "Cloud-only — security teams block",
+        "No SOC2; manual compliance overhead",
+        "Model lock-in via tight API coupling",
+        "Orchestration breaks past ~10 agents",
+        "DIY observability + state mgmt",
+    ],
+    right_label="Lyzr AI",
+    right_rows=[
+        "On-prem / VPC deployment",
+        "SOC2 Type II out of the box",
+        "LLM-agnostic — swap model, not code",
+        "Optimized for 100+ concurrent agents",
+        "Built-in OpenTelemetry + Prometheus",
+    ],
+)
 
-# Step N+1: close — one-sentence takeaway, optional CTA.
-slide_close(prs, "One sentence that names the takeaway.", cta="What's the next step?")
+# Slide 4 — three pillars
+slide_three_pillars(
+    prs,
+    heading="The three things that matter",
+    pillars=[
+        ("Enterprise-ready", "On-prem deployment, SOC2 Type II, SSO/SAML, audit logs"),
+        ("LLM-agnostic", "OpenAI, Anthropic, Bedrock, Azure — unified gateway, no rewrites"),
+        ("Production scale", "100+ agents, sub-second routing, full observability"),
+    ],
+)
+
+# Slide 5 — architecture (NOT a bulleted "tech stack")
+slide_architecture(
+    prs,
+    heading="Reference architecture",
+    layers=[
+        ("Application", ["Agent UI", "Custom apps", "MCP clients"]),
+        ("Control plane", ["Kubernetes", "Helm", "Quotas + RBAC"]),
+        ("Agent runtime", ["Isolated workers", "Tool sandbox", "Memory store"]),
+        ("LLM gateway", ["OpenAI", "Anthropic", "Bedrock", "Azure"]),
+        ("Infra", ["Postgres", "Redis", "Prometheus", "OpenTelemetry"]),
+    ],
+)
+
+# Slide 6 — timeline (NOT a bulleted "migration plan")
+slide_timeline(
+    prs,
+    heading="From LangChain to production in 6-8 weeks",
+    phases=[
+        ("Week 1", "Pilot deploy in staging VPC"),
+        ("Week 2-3", "Auto-convert LangChain chains"),
+        ("Week 4", "Parallel test — validate parity"),
+        ("Week 5-6", "Blue/green production cutover"),
+        ("Week 7+", "Scale + enable multi-model routing"),
+    ],
+)
+
+# Slide 7 — big number (NOT a bulleted "ROI breakdown")
+slide_big_number(prs, "67%", "Faster time-to-production",
+                 context_line="vs. self-hosted LangChain across 12 enterprise migrations")
+
+# Slide 8 — customer quote (NOT a bulleted "case studies")
+slide_quote(
+    prs,
+    quote="We went from 18-day deployment cycles to 6 days, with zero compliance blockers. Lyzr's on-prem option was the only reason this got past Security.",
+    who="Maria Chen",
+    role_company="VP Engineering, TechCorp",
+)
+
+# Slide 9 — process flow (NOT a bulleted "how it works")
+slide_process_flow(
+    prs,
+    heading="How a request flows through Lyzr",
+    steps=[
+        ("Receive", "API call from your app or MCP client"),
+        ("Route", "LLM gateway picks the cheapest capable model"),
+        ("Execute", "Sandbox runs the agent with quotas + telemetry"),
+        ("Return", "Response + cost + audit log to your app"),
+    ],
+)
+
+# Slide 10 — close with CTA
+slide_close(prs, "Stop fighting infrastructure. Ship agents.",
+            cta="Book a 30-min PoC scoping call →")
 
 # Save.
 prs.save("filename-here.pptx")
