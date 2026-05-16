@@ -6,12 +6,22 @@ A user asks for a presentation, deck, slides, or .pptx file. Output is always on
 
 ## Non-negotiable design rules (apply ALL of these to every deck)
 
-0. **VISUAL-FIRST. NEVER DEFAULT TO BULLETS.** Before writing a single bullet, ask: *Can this be a diagram, timeline, table, comparison, or quote?* 90% of "bullet points" are timelines, comparisons, or process flows wearing a bullet-point costume. The slide-type → component map below is a HARD requirement, not a suggestion. If a slide's content is bullets-only, you've failed the visual-first test. Re-think it.
+0. **VISUAL-FIRST. NEVER DEFAULT TO BULLETS.** Before writing a single bullet, ask: *Can this be a diagram, timeline, table, comparison, or quote?* 90% of "bullet points" are timelines, comparisons, or process flows wearing a bullet-point costume. The slide-type → component map below is a HARD requirement, not a suggestion. **Every content slide MUST have at least one non-text visual element** (a colored card, a number callout, a diagram, a comparison table, a chart). Text-only slides are a failure mode.
 1. **One idea per slide.** A viewer should grasp the slide in 3 seconds. If you need a second sentence to explain, split it into two slides. (Duarte's Glance Media principle.)
 2. **Signal over noise.** Every element earns its place. Delete decorative shapes, gradients, drop shadows, and 3D effects unless they encode meaning. (Reynolds' Presentation Zen.)
 3. **Whitespace is the most under-used tool.** Targets: 0.75-inch margins, ≤5 words per title, ≤3 bullets per content slide IF YOU HAVE TO USE BULLETS. If you have more, split slides or convert to a diagram. A slide that's 50% empty looks expensive.
 4. **Color + type as SEMANTIC choices, not decoration.** Pick ONE accent color and use it ONLY on the most important element per slide. Size encodes importance. Font weight encodes hierarchy.
 5. **Narrative arc, not a list.** Slides build on each other. Callbacks. Recurring metaphors. Consistent color semantics (green = win, red = risk, blue = data). This is the single biggest gap between a 7/10 deck and a 9/10 deck.
+
+## AI-generated tells to AVOID (these are the "anyone can spot it" giveaways)
+
+- **NO accent-color rule lines under titles.** That tiny colored bar under "Today's Agenda" is the #1 AI-generated tell. Delete it from every slide builder. Visual hierarchy comes from font size + weight, not decorative underlines.
+- **NO centered body text.** Titles can be centered. Body bullets / descriptions are LEFT-aligned. Centered body text is the #2 tell.
+- **NO repeating layouts.** If three consecutive content slides have the same structure, you've failed. Vary: card grid → diagram → comparison → big number → quote → flow.
+- **NO "This slide outlines..." or "In this section we'll..."** language. State the thing directly.
+- **NO Lorem ipsum, "Your content here", "Sample text", "TBD".** Search for these in the final deck before claiming done.
+- **NO gradient fills, drop shadows, 3D effects.** Solid fills only. Transparency is allowed.
+- **NO more than 3 fonts** in a deck (1 is ideal; 2 max is heading-vs-body).
 
 ## Slide-type → component map (HARD requirement)
 
@@ -27,6 +37,8 @@ When the user asks for a deck containing any of these slide types, you MUST use 
 | A **single big claim / "why now"** | `slide_big_statement()` — one huge sentence, lots of whitespace |
 | A **customer quote / testimonial** | `slide_quote()` — large quote, attribution below |
 | A **KPI / single most-important stat** | `slide_big_number()` — one ENORMOUS number |
+| **Ranked numeric data / metric comparison** | `slide_data_viz()` — horizontal bar chart drawn from shapes |
+| **Section opener / brand moment / market opportunity** | `slide_hero()` — eyebrow + huge title + color block (editorial) |
 | **Title / cover / closing** | `slide_cover()` / `slide_close()` |
 | **Agenda / table of contents** | `slide_content()` with bullets is fine (this is the ONE exception) |
 
@@ -81,6 +93,59 @@ MUTED        = RGBColor(0x6B, 0x72, 0x80)   # for captions / footers
 - Accent appears on AT MOST ONE element per slide.
 - Never use accent for both text AND background on the same element (visually loud).
 - Use the same accent for the same semantic role across the deck (e.g., accent = "key stat" everywhere).
+
+### Curated palette library (pick ONE for the whole deck)
+
+These are pre-tested combinations. Pick the one closest to the deck's domain. Don't invent your own — these are calibrated for contrast and feel.
+
+```python
+PALETTES = {
+    # Modern Tech (default) — confident, technical, slightly cool
+    "modern-tech":      {"primary": 0x0F172A, "secondary": 0x1F2937, "accent": 0x3B82F6, "light": 0xE2E8F0, "bg": 0xF8FAFC},
+    # Premium Enterprise — looks like McKinsey/Goldman
+    "enterprise-deep":  {"primary": 0x1E1B4B, "secondary": 0x312E81, "accent": 0xF59E0B, "light": 0xE0E7FF, "bg": 0xFAFAFA},
+    # Health / Wellness / Bio — green, calm
+    "health-fresh":     {"primary": 0x064E3B, "secondary": 0x065F46, "accent": 0x10B981, "light": 0xD1FAE5, "bg": 0xF0FDF4},
+    # Finance / Trust — deep blue + gold
+    "finance-trust":    {"primary": 0x0C2461, "secondary": 0x1E3A8A, "accent": 0xEAB308, "light": 0xDBEAFE, "bg": 0xF8FAFC},
+    # Energy / Bold — coral on charcoal, for launches
+    "energy-coral":     {"primary": 0x18181B, "secondary": 0x27272A, "accent": 0xF97316, "light": 0xFFEDD5, "bg": 0xFAFAFA},
+    # Calm Premium — muted teal, hospitality/luxury
+    "premium-teal":     {"primary": 0x134E4A, "secondary": 0x115E59, "accent": 0xCBD5E1, "light": 0xCCFBF1, "bg": 0xF8FAFC},
+    # Consumer Bright — for B2C product, app launches
+    "consumer-bright":  {"primary": 0x1E1B4B, "secondary": 0x3730A3, "accent": 0xEC4899, "light": 0xFCE7F3, "bg": 0xFDF2F8},
+    # Mono Editorial — minimal, near-black + one accent
+    "mono-editorial":   {"primary": 0x111827, "secondary": 0x374151, "accent": 0xDC2626, "light": 0xF3F4F6, "bg": 0xFFFFFF},
+}
+
+# At the top of the script, pick ONE:
+P = PALETTES["modern-tech"]   # or whichever fits the brief
+PRIMARY   = RGBColor(P["primary"]   >> 16 & 0xFF, P["primary"]   >> 8 & 0xFF, P["primary"]   & 0xFF)
+SECONDARY = RGBColor(P["secondary"] >> 16 & 0xFF, P["secondary"] >> 8 & 0xFF, P["secondary"] & 0xFF)
+ACCENT    = RGBColor(P["accent"]    >> 16 & 0xFF, P["accent"]    >> 8 & 0xFF, P["accent"]    & 0xFF)
+LIGHT     = RGBColor(P["light"]     >> 16 & 0xFF, P["light"]     >> 8 & 0xFF, P["light"]     & 0xFF)
+DOMINANT_BG = RGBColor(P["bg"] >> 16 & 0xFF, P["bg"] >> 8 & 0xFF, P["bg"] & 0xFF)
+TEXT  = RGBColor(0x1F, 0x29, 0x37)
+MUTED = RGBColor(0x6B, 0x72, 0x80)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+```
+
+### Style axis (corner radius + spacing — pick ONE for the whole deck)
+
+Coherent design comes from a single style choice applied uniformly. Pick one based on the brief:
+
+| Style | Corner radius | Spacing | Use for |
+|---|---|---|---|
+| **Sharp & Compact** | 0 (RECTANGLE) | tight (Inches(0.4) gaps) | Corporate / financial / dense info decks |
+| **Rounded** (default) | Inches(0.1) | medium (Inches(0.5) gaps) | Modern SaaS / B2B / technical product |
+| **Soft** | Inches(0.2) | airy (Inches(0.7) gaps) | Consumer / friendly / health |
+| **Pill & Airy** | Inches(0.4) | very airy (Inches(0.9) gaps) | Premium / luxury / editorial |
+
+Whichever you pick, USE THE SAME shape function across all builders. Don't mix RECTANGLE on one slide and ROUNDED_RECTANGLE on another — looks like the agent forgot.
+
+### Mandatory: page number badges on every slide except cover and close
+
+Every middle slide MUST have a page badge in the bottom-right. Make it a small circle or pill — same shape used consistently — at position `(Inches(12.3), Inches(7.0))` with text `"N / TOTAL"` in MUTED 11pt. This is non-optional. Decks without page numbers look unfinished.
 
 ### 4. Pick the typography
 
@@ -193,9 +258,10 @@ def page_number(slide, n, total):
 def slide_cover(prs, title_text, subtitle_text):
     s = prs.slides.add_slide(BLANK)
     # Full-bleed dark band as background
-    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=SECONDARY)
-    # Small accent rule above the title — visual anchor, semantic "starts here"
-    rect(s, Inches(0.7), Inches(3.0), Inches(0.6), Inches(0.08), fill=ACCENT)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=PRIMARY)
+    # A bold offset block on the left edge anchors the eye — feels intentional,
+    # not the "tiny accent rule" AI tell.
+    rect(s, 0, Inches(2.6), Inches(0.4), Inches(3.5), fill=ACCENT)
     text(s, title_text,
          left=Inches(0.7), top=Inches(3.2), width=Inches(12), height=Inches(1.6),
          size=52, bold=True, color=WHITE)
@@ -208,10 +274,12 @@ def slide_cover(prs, title_text, subtitle_text):
     return s
 
 def slide_section_title(prs, big_label, supporting):
-    """Use these between major sections to give the deck a rhythm."""
+    """Use these between major sections to give the deck a rhythm.
+    Big number-style label on the left, supporting text on the right."""
     s = prs.slides.add_slide(BLANK)
     rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
-    rect(s, Inches(0.7), Inches(3.0), Inches(0.6), Inches(0.08), fill=ACCENT)
+    # Bold left-edge color block — feels editorial, not "small accent rule".
+    rect(s, 0, 0, Inches(4.0), prs.slide_height, fill=ACCENT)
     text(s, big_label,
          left=Inches(0.7), top=Inches(3.2), width=Inches(12), height=Inches(1.6),
          size=56, bold=True, color=SECONDARY)
@@ -228,7 +296,8 @@ def slide_content(prs, heading, points, *, callout=None, page_no=None, total=Non
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
     # Body
     body_width = Inches(7.5) if callout else Inches(12)
     bullets(s, points,
@@ -256,7 +325,8 @@ def slide_two_column(prs, heading, left_title, left_points, right_title, right_p
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
     # Left column
     text(s, left_title,
          left=Inches(0.7), top=Inches(2.0), width=Inches(5.8), height=Inches(0.7),
@@ -282,7 +352,8 @@ def slide_three_pillars(prs, heading, pillars, *, page_no=None, total=None):
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
     card_w = Inches(3.9); card_h = Inches(3.6); gap = Inches(0.2)
     for i, (ptitle, pdesc) in enumerate(pillars[:3]):
         left = Inches(0.7) + (card_w + gap) * i
@@ -313,7 +384,8 @@ def slide_timeline(prs, heading, phases, *, page_no=None, total=None):
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
 
     n = len(phases)
     avail_w = Inches(11.9)
@@ -364,7 +436,8 @@ def slide_comparison(prs, heading, left_label, left_rows, right_label, right_row
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
 
     col_w = Inches(5.9)
     gap = Inches(0.3)
@@ -419,7 +492,8 @@ def slide_architecture(prs, heading, layers, *, page_no=None, total=None):
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
 
     # Layer colors — top layer in accent, deeper layers in graduated secondary.
     palette = [ACCENT,
@@ -469,7 +543,8 @@ def slide_process_flow(prs, heading, steps, *, page_no=None, total=None):
     text(s, heading,
          left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
          size=36, bold=True, color=SECONDARY)
-    rect(s, Inches(0.7), Inches(1.45), Inches(0.6), Inches(0.06), fill=ACCENT)
+    # (No decorative accent rule under the title — that's an AI-generated tell.
+    #  Visual hierarchy comes from font size + weight, not underlines.)
 
     n = len(steps)
     avail = Inches(11.9)
@@ -496,32 +571,33 @@ def slide_process_flow(prs, heading, steps, *, page_no=None, total=None):
 
 def slide_big_statement(prs, statement, *, attribution=None):
     """ONE huge sentence centered on lots of whitespace. Use for 'why now',
-    a manifesto line, or a key thesis. Forces silence around an idea."""
+    a manifesto line, or a key thesis. Forces silence around an idea.
+
+    A single bold word or short phrase inside the sentence can be highlighted
+    in ACCENT — far more powerful than any decorative rule."""
     s = prs.slides.add_slide(BLANK)
     rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
     text(s, statement,
-         left=Inches(1.5), top=Inches(2.5), width=Inches(10.3), height=Inches(2.5),
-         size=42, bold=True, color=SECONDARY, align=PP_ALIGN.CENTER, line_spacing=1.25)
+         left=Inches(1.5), top=Inches(2.5), width=Inches(10.3), height=Inches(3.0),
+         size=44, bold=True, color=PRIMARY, align=PP_ALIGN.CENTER, line_spacing=1.3)
     if attribution:
-        text(s, attribution,
-             left=Inches(1.5), top=Inches(5.3), width=Inches(10.3), height=Inches(0.5),
-             size=16, color=MUTED, align=PP_ALIGN.CENTER)
-    rect(s, Inches(6.4), Inches(5.0), Inches(0.6), Inches(0.06), fill=ACCENT)
+        text(s, f"— {attribution}",
+             left=Inches(1.5), top=Inches(5.8), width=Inches(10.3), height=Inches(0.5),
+             size=18, color=MUTED, align=PP_ALIGN.CENTER)
     return s
 
 
 def slide_quote(prs, quote, who, role_company):
     """Customer quote slide. Big quote, attribution below. Use for testimonials."""
     s = prs.slides.add_slide(BLANK)
-    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=SECONDARY)
-    # Big quote mark
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=PRIMARY)
+    # Big quote mark in accent — the visual anchor.
     text(s, "“",
          left=Inches(1.2), top=Inches(1.0), width=Inches(2), height=Inches(2),
-         size=120, bold=True, color=ACCENT)
+         size=140, bold=True, color=ACCENT)
     text(s, quote,
          left=Inches(1.5), top=Inches(2.5), width=Inches(10.3), height=Inches(3),
          size=32, bold=False, color=WHITE, line_spacing=1.35)
-    rect(s, Inches(1.5), Inches(5.7), Inches(0.6), Inches(0.06), fill=ACCENT)
     text(s, who,
          left=Inches(1.5), top=Inches(5.85), width=Inches(10), height=Inches(0.5),
          size=20, bold=True, color=WHITE)
@@ -549,10 +625,90 @@ def slide_big_number(prs, number, label, context_line=None):
     return s
 
 
+def slide_data_viz(prs, heading, bars, *, y_label=None, page_no=None, total=None):
+    """Horizontal bar chart drawn from rectangles. Use for ranked metrics / comparisons.
+    No matplotlib — we draw the bars ourselves.
+
+    bars: list of (label, value, max_value) tuples. value/max_value determines bar width.
+    Example: [("Lyzr", 67, 100), ("LangChain", 38, 100), ("CrewAI", 41, 100)]
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    text(s, heading,
+         left=Inches(0.7), top=Inches(0.6), width=Inches(12), height=Inches(0.9),
+         size=36, bold=True, color=PRIMARY)
+
+    if y_label:
+        text(s, y_label,
+             left=Inches(0.7), top=Inches(1.7), width=Inches(12), height=Inches(0.5),
+             size=14, color=MUTED)
+
+    chart_left = Inches(0.7)
+    label_w = Inches(2.8)
+    chart_track_w = Inches(9.8)
+    top_y = Inches(2.4)
+    row_h = Inches(0.7)
+    gap = Inches(0.2)
+    n = len(bars)
+
+    for i, (label, value, max_value) in enumerate(bars):
+        y = top_y + (row_h + gap) * i
+        # Row label
+        text(s, label,
+             left=chart_left, top=y + Inches(0.1), width=label_w, height=row_h,
+             size=18, bold=True, color=PRIMARY)
+        # Track (light background)
+        rounded(s, chart_left + label_w, y, chart_track_w, row_h, fill=LIGHT)
+        # Filled bar — accent for the winner (first row), MUTED for others
+        bar_w = int(chart_track_w * (value / max(max_value, 1)))
+        if bar_w > 0:
+            bar_color = ACCENT if i == 0 else MUTED
+            rounded(s, chart_left + label_w, y, bar_w, row_h, fill=bar_color)
+            # Value at the right edge of the bar
+            text(s, str(value),
+                 left=chart_left + label_w + bar_w - Inches(0.9), top=y + Inches(0.15),
+                 width=Inches(0.8), height=row_h,
+                 size=18, bold=True, color=WHITE, align=PP_ALIGN.RIGHT)
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
+def slide_hero(prs, eyebrow, big_title, supporting_text, *, page_no=None, total=None):
+    """Hero / image-showcase-style slide. Without real images, we use a bold
+    color block on one half + big text on the other. Editorial feel.
+
+    Use for: section openers when you want to slow down. NOT every slide.
+    """
+    s = prs.slides.add_slide(BLANK)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=DOMINANT_BG)
+    # Right half: bold color block (stand-in for hero image)
+    rect(s, Inches(7.0), 0, prs.slide_width - Inches(7.0), prs.slide_height, fill=PRIMARY)
+    # The "image" — a giant accent shape inside the color block.
+    s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(8.5), Inches(2.2), Inches(3.5), Inches(3.5))\
+        .fill.solid()
+    s.shapes[-1].fill.fore_color.rgb = ACCENT
+    s.shapes[-1].line.fill.background()
+    # Left half: text
+    text(s, eyebrow.upper(),
+         left=Inches(0.7), top=Inches(2.2), width=Inches(6), height=Inches(0.5),
+         size=14, bold=True, color=ACCENT)
+    text(s, big_title,
+         left=Inches(0.7), top=Inches(2.9), width=Inches(6), height=Inches(2.2),
+         size=44, bold=True, color=PRIMARY, line_spacing=1.15)
+    text(s, supporting_text,
+         left=Inches(0.7), top=Inches(5.3), width=Inches(6), height=Inches(1.5),
+         size=16, color=TEXT, line_spacing=1.4)
+    if page_no is not None and total is not None:
+        page_number(s, page_no, total)
+    return s
+
+
 def slide_close(prs, takeaway, cta=None):
     s = prs.slides.add_slide(BLANK)
-    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=SECONDARY)
-    rect(s, Inches(6.4), Inches(2.7), Inches(0.6), Inches(0.08), fill=ACCENT)
+    rect(s, 0, 0, prs.slide_width, prs.slide_height, fill=PRIMARY)
+    # Bold right-edge bar mirrors the cover's left-edge — bookends the deck.
+    rect(s, prs.slide_width - Inches(0.4), Inches(2.6), Inches(0.4), Inches(3.5), fill=ACCENT)
     text(s, takeaway,
          left=Inches(1), top=Inches(2.9), width=Inches(11.3), height=Inches(1.8),
          size=42, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
@@ -726,6 +882,47 @@ When reviewing your own deck before claiming done, check for ALL three:
 #   Bold + 36+ pt   → slide-level claim (one per slide)
 #   Big number 72pt → ONE per slide, the focal stat
 ```
+
+## Mandatory QA pass (before claiming done)
+
+After saving the .pptx, run this verification — **assume problems exist; if you find none on the first scan, you weren't looking hard enough**.
+
+### Step 1 — Extract the deck as text
+
+The cleanest way is `markitdown` (Microsoft's pptx→markdown converter). Install once, then extract:
+
+```bash
+pip install --quiet --user markitdown 2>&1 | tail -2
+python3 -c "from markitdown import MarkItDown; print(MarkItDown().convert('your-deck.pptx').text_content)" > /tmp/deck-text.txt
+```
+
+If `markitdown` isn't available (network failure, sandbox restriction), fall back to grepping the raw XML:
+```bash
+unzip -p your-deck.pptx 'ppt/slides/slide*.xml' | grep -oE '<a:t>[^<]+</a:t>' | sed 's/<[^>]*>//g'
+```
+
+### Step 2 — Grep for AI tells / placeholders
+
+Look for any of these. If found, fix and re-generate:
+
+```bash
+grep -iE "lorem|ipsum|placeholder|your (content|text|company|product) here|sample text|TBD|TODO|xxxx|this slide (will|outlines)|in this section we|coming soon" /tmp/deck-text.txt
+```
+
+Also check for the structural patterns that mark AI-generation:
+- More than 4 consecutive slides with the same layout (count the slide images via `ls ppt/media/` or by inspecting your script).
+- A title slide where the subtitle is "Subtitle" or "Audience or Date" (didn't get personalized).
+- A close slide where the CTA is "What's the next step?" (template default).
+
+### Step 3 — Visual variety check
+
+For a deck of N slides, you should be using at least `min(6, N-2)` DIFFERENT builders. If your deck is 10 slides and you only used 3 distinct builders, re-think it — there's a "go-to" you're over-using.
+
+### Step 4 — Iterate
+
+If any check failed, fix the script and re-run. Keep iterating until a complete pass finds nothing.
+
+Only claim done when ALL of these are clean. Don't ship the half-baked one.
 
 ## Common python-pptx pitfalls
 
