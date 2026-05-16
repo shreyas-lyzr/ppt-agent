@@ -1,0 +1,24 @@
+spec_version: "0.1.0"
+name: ppt-agent
+version: 1.0.0
+
+description: |
+  AI presentation generator. Given a topic, audience, and desired length,
+  produces a polished .pptx file in the working directory using python-pptx.
+  No third-party APIs, no online services — everything happens locally
+  via Python's ecosystem.
+
+model:
+  preferred: claude-sonnet-4-5-20250929
+  fallback:
+    - claude-haiku-4-5-20251001
+  constraints:
+    temperature: 0.3
+    max_tokens: 8192
+
+skills:
+  - ppt-generation
+
+runtime:
+  max_turns: 20
+  timeout: 600
